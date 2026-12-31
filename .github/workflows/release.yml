@@ -47,7 +47,16 @@ jobs:
         run: |
           rel="$RUNNER_TEMP/nimony-rel"
           mkdir -p "$rel/latest/download" "$rel/download/v$NIMONY_VERSION"
-          gh run download 52996280470 -R nim-lang/nimony -n "nimony-${{ matrix.os }}-${{ matrix.arch }}" -D "$rel/latest/download"
+          # The final run's macOS job was cancelled: take the package of the run before
+          # and build only the `hastur` that the install script downloads.
+          run=52998962875
+          if [ "$RUNNER_OS" = macOS ]; then run=52996280470; fi
+          gh run download $run -R nim-lang/nimony -n "nimony-${{ matrix.os }}-${{ matrix.arch }}" -D "$rel/latest/download"
+          if [ "$RUNNER_OS" = macOS ]; then
+            brew install -q nim
+            git clone -q --depth 1 https://github.com/nim-lang/nimony "$RUNNER_TEMP/nimony-src"
+            (cd "$RUNNER_TEMP/nimony-src" && nim c -d:release --hints:off -o:"$rel/latest/download/hastur-macos_arm64" src/hastur/hastur)
+          fi
           cp "$rel"/latest/download/* "$rel/download/v$NIMONY_VERSION/"
           if [ "$RUNNER_OS" = Windows ]; then rel="/$(cygpath -m "$rel")"; fi
           echo "NIMONY_RELEASES=file://$rel" >> "$GITHUB_ENV"
